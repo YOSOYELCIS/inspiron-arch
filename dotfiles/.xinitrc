@@ -11,7 +11,7 @@ fi
 # Desktop appearance
 xsetroot -solid "#000000"
 
-if[ -x "$HOME/.fehbg" ]; then
+if [ -x "$HOME/.fehbg" ]; then
 	"$HOME/.fehbg"
 fi
 
