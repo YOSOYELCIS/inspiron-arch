@@ -1,5 +1,8 @@
 /* See LICENSE file for copyright and license details. */
 
+/* Included libraries */
+#include <X11/XF86keysym.h>
+
 /* appearance */
 static const unsigned int borderpx  = 4;        /* border pixel of windows */
 static const unsigned int snap      = 32;       /* snap pixel */
@@ -60,6 +63,30 @@ static const Layout layouts[] = {
 static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
 static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_gray1, "-nf", col_gray3, "-sb", col_cyan, "-sf", col_gray4, NULL };
 static const char *termcmd[]  = { "st", NULL };
+static const char *volup[] = {
+	"wpctl", "set-volume",
+	"@DEFAULT_AUDIO_SINK@", "5%+",
+	"-1", "1.0", NULL
+};
+
+static const char *voldown[] = {
+	"wpctl", "set-volume",
+	"@DEFAULT_AUDIO_SINK@", "5%-", NULL
+};
+
+static const char *volmute[] = {
+	"wpctl", "set-mute",
+	"@DEFAULT_AUDIO_SINK@", "toggle", NULL
+};
+
+static const char *micmute[] = {
+	"wpctl", "set-mute",
+	"@DEFAULT_AUDIO_SOURCE@", "toggle", NULL
+};
+
+static const char *audiomixer[] = {
+	"pavucontrol", NULL
+};
 
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
@@ -96,6 +123,17 @@ static const Key keys[] = {
 	TAGKEYS(                        XK_8,                      7)
 	TAGKEYS(                        XK_9,                      8)
 	{ MODKEY|ShiftMask,             XK_q,      quit,           {0} },
+	/* Multimedia Keys */
+	{ 0, XF86XK_AudioRaiseVolume, spawn, {.v = volup} },
+	{ 0, XF86XK_AudioLowerVolume, spawn, {.v = voldown} },
+	{ 0, XF86XK_AudioMute, spawn, {.v = volmute} },
+	{ 0, XF86XK_AudioMicMute, spawn, {.v = micmute} },
+
+	/* Alternative audio shortcuts */
+	{ MODKEY, XK_Up, spawn, {.v = volup} },
+	{ MODKEY, XK_Down, spawn, {.v = volmute} },
+	{ MODKEY|ShiftMask, XK_m, spawn, {.v = volmute} },
+	{ MODKEY|ShiftMask, XK_a, spawn, {.v = audiomixer} },
 };
 
 /* button definitions */
