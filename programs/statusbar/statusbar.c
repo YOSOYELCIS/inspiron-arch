@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <dirent.h>
+#include <sys/statvfs.h>
 
 double get_memory_usage(void)
 {
@@ -116,6 +117,23 @@ double get_cpu_temperature(void)
 	return temperature;
 }
 
+double get_disk_usage(const char *path)
+{
+	struct statvfs info;
+
+	if(statvfs(path, &info) != 0) return -1.0;
+
+	if(info.f_blocks == 0) return -1.0;
+
+	unsigned long long used = info.f_blocks - info.f_bfree;
+
+	unsigned long long available = info.f_bavail;
+
+	if(used + available == 0) return -1.0;
+
+	return 100.0 * used / (used + available);
+}
+
 
 int main(void)
 {
@@ -136,6 +154,7 @@ int main(void)
 		double cpu = get_cpu_usage();
 		double ram = get_memory_usage();
 		double temp = get_cpu_temperature();
+		double disk = get_disk_usage("/");
 
 		time_t now = time(NULL);
 		struct tm *local = localtime(&now);
@@ -147,6 +166,7 @@ int main(void)
 			char cpu_text[32];
 			char ram_text[32];
 			char temp_text[32];
+			char disk_text[32];
 
 			if(cpu < 0) snprintf(cpu_text, sizeof(cpu_text), "N/A");
 			else snprintf(cpu_text, sizeof(cpu_text), "%.1f%%", cpu);
@@ -157,7 +177,10 @@ int main(void)
 			if(temp < 0) snprintf(temp_text, sizeof(temp_text), "N/A");
 			else snprintf(temp_text, sizeof(temp_text), "%.0f\u00B0C", temp);
 
-			snprintf(status, sizeof(status), "CPU %s | TEMP %s | RAM %s | %s", cpu_text, temp_text, ram_text, datetime);
+			if(disk < 0) snprintf(disk_text, sizeof(disk_text), "N/A");
+			else snprintf(disk_text, sizeof(disk_text), "%.1f%%", disk);
+
+			snprintf(status, sizeof(status), "CPU %s | TEMP %s | RAM %s | DISK %s | %s", cpu_text, temp_text, ram_text, disk_text, datetime);
 			XStoreName(display, root, status);
 			XFlush(display);
 		}
