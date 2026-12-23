@@ -6,6 +6,8 @@
 /* appearance */
 static const unsigned int borderpx  = 4;        /* border pixel of windows */
 static const int gappx = 10;					/* gap size */
+static const int gapstep = 2;
+static const int gapmax = 40;
 static const unsigned int snap      = 32;       /* snap pixel */
 static const int showbar            = 1;        /* 0 means no bar */
 static const int topbar             = 1;        /* 0 means bottom bar */
@@ -176,6 +178,12 @@ static const Key keys[] = {
 	/* App Menu configurations */
 	{ MODKEY, XK_a, spawn, {.v = appmenu} },
 	{ MODKEY|ShiftMask, XK_Tab, spawn, {.v = windowmenu} },
+
+	/* Dynamic windows gaps */
+	{ MODKEY|ShiftMask, XK_equal, setgaps, {.i = gapstep} },
+	{ MODKEY|ShiftMask, XK_minus, setgaps, {.i = -gapstep} },
+	{ MODKEY|ShiftMask, XK_g, togglegaps, {0} },
+	{ MODKEY|ControlMask, XK_g, resetgaps, {0} },
 };
 
 /* button definitions */
