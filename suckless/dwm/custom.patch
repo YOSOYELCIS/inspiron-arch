@@ -1,0 +1,88 @@
+diff --git a/dwm.c b/dwm.c
+index 84cebd8..4453b6a 100644
+--- a/dwm.c
++++ b/dwm.c
+@@ -1695,32 +1695,64 @@ tagmon(const Arg *arg)
+ 
+ void
+ tile(Monitor *m)
+-{
+-	unsigned int i, n, h, mw, my, ty;
++{	
++	int i, n, masters;
++	int gap, mw, width, height;
++	int x, y, h, remaining;
++	int my = 0, ty = 0;
+ 	Client *c;
+ 
++	/* Count tiled windows */
+ 	for (n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
+-	if (n == 0)
+-		return;
++	if(n == 0) return;
+ 
+-	if (n > m->nmaster)
+-		mw = m->nmaster ? m->ww * m->mfact : 0;
+-	else
+-		mw = m->ww;
+-	for (i = my = ty = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
+-		if (i < m->nmaster) {
+-			h = (m->wh - my) / (MIN(n, m->nmaster) - i);
+-			resize(c, m->wx, m->wy + my, mw - (2*c->bw), h - (2*c->bw), 0);
+-			if (my + HEIGHT(c) < m->wh)
+-				my += HEIGHT(c);
+-		} else {
+-			h = (m->wh - ty) / (n - i);
+-			resize(c, m->wx + mw, m->wy + ty, m->ww - mw - (2*c->bw), h - (2*c->bw), 0);
+-			if (ty + HEIGHT(c) < m->wh)
+-				ty += HEIGHT(c);
++	/* Disable gaps for a single window */
++	gap = n > 1 ? gappx : 0;
++
++	masters = MIN(n, m->nmaster);
++
++	/* Calculate available monitor space */
++	width = m->ww - 2 * gap;
++	height = m->wh - 2 * gap;
++
++	/* Divide master and stack areas */
++	if(masters > 0 && n > masters) mw = (width - gap) * m->mfact;
++	else if(masters > 0) mw = width;
++	else mw = 0;
++
++	/* Arrange each tiled window */
++	for(i = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
++	{
++		if(i < masters)
++		{
++			remaining = masters - i;
++
++			h = (height - my - gap * (remaining - 1)) / remaining;
++			x = m->wx + gap;
++			y = m->wy + gap + my;
++
++			resize(c, x, y, MAX(1, mw - 2 * c -> bw), MAX(1, h - 2 * c->bw), 0);
++
++			my += h + gap;
++		} else
++		{
++			remaining = n - i;
++
++			h = (height - ty - gap * (remaining - 1)) / remaining;
++
++			int offset = masters > 0 ? mw + gap : 0;
++
++			x = m->wx + gap + offset;
++			y = m->wy + gap + ty;
++
++			resize(c, x, y, MAX(1, width-offset - 2 * c->bw), MAX(1, h - 2 * c->bw), 0);
++
++			ty += h + gap;
+ 		}
++	}
+ }
+ 
++
+ void
+ togglebar(const Arg *arg)
+ {
