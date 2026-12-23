@@ -3,6 +3,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <string.h>
+#include <dirent.h>
 
 double get_memory_usage(void)
 {
@@ -69,6 +70,52 @@ double get_cpu_usage(void)
 	return 100.0 * (1.0 - (double)delta_idle / delta_total);
 }
 
+double get_cpu_temperature(void)
+{
+	DIR *dir = opendir("/sys/class/hwmon");
+
+	if(dir == NULL) return -1.0;
+
+	struct dirent *entry;
+	char path[512];
+	char name[64];
+	double temperature = -1.0;
+
+	while((entry =  readdir(dir)) != NULL)
+	{
+		if(strncmp(entry->d_name, "hwmon", 5) != 0) continue;
+
+		snprintf(path, sizeof(path), "/sys/class/hwmon/%s/name", entry->d_name);
+
+		FILE *file = fopen(path, "r");
+
+		if(file == NULL) continue;
+
+		int result = fscanf(file, "%63s", name);
+		fclose(file);
+
+		if(result != 1 || strcmp(name, "coretemp") != 0) continue;
+
+		snprintf(path, sizeof(path), "/sys/class/hwmon/%s/temp1_input", entry->d_name);
+
+		file = fopen(path, "r");
+
+		if(file == NULL) continue;
+
+		long millidegrees;
+
+		if(fscanf(file, "%ld", &millidegrees) == 1) temperature = millidegrees / 1000.0;
+
+		fclose(file);
+
+		if(temperature >= 0) break;
+	}
+
+	closedir(dir);
+
+	return temperature;
+}
+
 
 int main(void)
 {
@@ -88,6 +135,7 @@ int main(void)
 	{
 		double cpu = get_cpu_usage();
 		double ram = get_memory_usage();
+		double temp = get_cpu_temperature();
 
 		time_t now = time(NULL);
 		struct tm *local = localtime(&now);
@@ -98,6 +146,7 @@ int main(void)
 
 			char cpu_text[32];
 			char ram_text[32];
+			char temp_text[32];
 
 			if(cpu < 0) snprintf(cpu_text, sizeof(cpu_text), "N/A");
 			else snprintf(cpu_text, sizeof(cpu_text), "%.1f%%", cpu);
@@ -105,7 +154,10 @@ int main(void)
 			if(ram < 0) snprintf(ram_text, sizeof(ram_text), "N/A");
 			else snprintf(ram_text, sizeof(ram_text), "%.1f%%", ram);
 
-			snprintf(status, sizeof(status), "CPU %s | RAM %s | %s", cpu_text, ram_text, datetime);
+			if(temp < 0) snprintf(temp_text, sizeof(temp_text), "N/A");
+			else snprintf(temp_text, sizeof(temp_text), "%.0f\u00B0C", temp);
+
+			snprintf(status, sizeof(status), "CPU %s | TEMP %s | RAM %s | %s", cpu_text, temp_text, ram_text, datetime);
 			XStoreName(display, root, status);
 			XFlush(display);
 		}
