@@ -1,0 +1,72 @@
+configuration {
+	modi: "drun,run,window";
+	show-icons: true;
+	font: "DejaVu Sans Mono 12";
+}
+
+@theme "/dev/null"
+
+* {
+	background-color: #000000;
+	text-color: #F0F0F0;
+	border-color: #89D185;
+}
+
+window {
+	width: 50%;
+	location: center;
+	border: 2px;
+	padding: 15px;
+}
+
+mainbox {
+	children: [inputbar, listview];
+	spacing: 10px;
+}
+
+inputbar {
+	children: [prompt, entry];
+	padding: 10px;
+	spacing: 10px;
+}
+
+prompt {
+	text-color: #89D185;
+}
+
+entry {
+	placeholder: "Search applications...";
+}
+
+listview {
+	lines: 8;
+	spacing: 4px;
+}
+
+element {
+	padding: 8px;
+	spacing: 10px;
+}
+
+element normal.normal,
+element alternate.normal {
+	background-color: #000000;
+	text-color: #F0F0F0;
+}
+
+element selected.normal,
+element selected.active,
+element selected.urgent {
+	background-color: #89D185;
+	text-color: #000000;
+}
+
+element-text, element-icon {
+	background-color: inherit;
+	text-color: inherit;
+	vertical-align: 0.5;
+}
+
+element-icon {
+	size: 24px;
+}

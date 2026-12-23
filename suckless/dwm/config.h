@@ -31,7 +31,7 @@ static const Rule rules[] = {
 	 */
 	/* class      instance    title       tags mask     isfloating   monitor */
 	{ "Gimp",     NULL,       NULL,       0,            1,           -1 },
-	{ "firefox",  NULL,       NULL,       1 << 8,       0,           -1 },
+	{ "firefox",  NULL,       NULL,       0,       0,           -1 },
 };
 
 /* layout(s) */
@@ -88,6 +88,34 @@ static const char *audiomixer[] = {
 	"pavucontrol", NULL
 };
 
+static const char *btmanager[] = {
+	"blueman-manager", NULL
+};
+
+static const char *browsercmd[] = {
+	"firefox", NULL
+};
+
+static const char *filecmd[] = {
+	"thunar", NULL
+};
+
+static const char *editorcmd[] = {
+	"mousepad", NULL
+};
+
+static const char *screenshotcmd[] = {
+	"flameshot", "gui", NULL
+};
+
+static const char *appmenu[] = {
+	"rofi", "-show", "drun", NULL
+};
+
+static const char *windowmenu[] = {
+	"rofi", "-show", "window", NULL
+};
+
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
@@ -134,6 +162,19 @@ static const Key keys[] = {
 	{ MODKEY, XK_Down, spawn, {.v = volmute} },
 	{ MODKEY|ShiftMask, XK_m, spawn, {.v = volmute} },
 	{ MODKEY|ShiftMask, XK_a, spawn, {.v = audiomixer} },
+
+	/* Bluetooth Manager */
+	{ MODKEY|ShiftMask, XK_b, spawn, {.v = btmanager} },
+
+	/* Desktop applications */
+	{ MODKEY, XK_w, spawn, {.v = browsercmd} },
+	{ MODKEY, XK_e, spawn, {.v = filecmd} },
+	{ MODKEY|ShiftMask, XK_e, spawn, {.v = editorcmd} },
+	{ 0, XK_Print, spawn, {.v = screenshotcmd} },
+
+	/* App Menu configurations */
+	{ MODKEY, XK_a, spawn, {.v = appmenu} },
+	{ MODKEY|ShiftMask, XK_Tab, spawn, {.v = windowmenu} },
 };
 
 /* button definitions */
