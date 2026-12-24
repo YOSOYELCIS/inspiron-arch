@@ -5,8 +5,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WIDTH 800
-#define HEIGHT 500
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+#define ROW_HEIGHT 24
+#define WIDTH 1200
+
+#define HEIGHT (110 + ROW_HEIGHT * MAX(COUNT(left_column), COUNT(right_column)))
 
 typedef struct
 {
@@ -14,15 +19,59 @@ typedef struct
     const char *description;
 } Shortcut;
 
-static const Shortcut shortcuts[] = {
+static const Shortcut left_column[] = {
+    {"APPLICATIONS", NULL},
+    {"Super + A", "Application menu"},
+    {"Super + P", "Dmenu"},
+    {"Super + Shift + Enter", "Terminal"},
+    {"Super + V", "VS Code"},
+    {"Super + W", "Firefox"},
+    {"Super + E", "File manager"},
+    {"Super + Shift + E", "Text editor"},
+    {"Super + Shift + Tab", "Window search"},
+
+    {"WORKSPACES", NULL},
+    {"Super + 1-9", "Switch workspace"},
+    {"Super + Shift + 1-9", "Move window"},
+    {"Super + Ctrl + 1-9", "Toggle workspace"},
+    {"Super + Ctrl + Shift + 1-9", "Toggle window tag"},
+    {"Super + 0", "View all workspaces"},
+    {"Super + Shift + 0", "Assign all tags"},
+    {"Super + Tab", "Previous workspace"},
+
+    {"AUDIO & DEVICES", NULL},
+    {"Super + Up", "Increase volume"},
+    {"Super + Down", "Decrease volume"},
+    {"Super + Shift + M", "Toggle mute"},
+    {"Super + Shift + A", "Audio mixer"},
+    {"Super + Shift + B", "Bluetooth manager"}
+};
+
+static const Shortcut right_column[] = {
+    {"WINDOW MANAGEMENT", NULL},
     {"Super + Shift + C", "Close window"},
-    {"Super + B", "Toggle status bar"},
-    {"Super + J / K", "Switch focused window"},
+    {"Super + J / K", "Switch focus"},
+    {"Super + H / L", "Resize master"},
+    {"Super + I / D", "Change master count"},
+    {"Super + Enter", "Promote to master"},
     {"Super + M", "Monocle layout"},
     {"Super + T", "Tiled layout"},
     {"Super + F", "Floating layout"},
-    {"Super + A", "Application launcher"},
-    {"Super + Shift + Enter", "Open terminal"},
+    {"Super + Space", "Toggle layout"},
+    {"Super + Shift + Space", "Toggle floating"},
+    {"Super + , / .", "Focus monitor"},
+    {"Super + Shift + , / .", "Move to monitor"},
+
+    {"WINDOW GAPS", NULL},
+    {"Super + Shift + =", "Increase gaps"},
+    {"Super + Shift + -", "Decrease gaps"},
+    {"Super + Shift + G", "Toggle gaps"},
+    {"Super + Ctrl + G", "Reset gaps"},
+
+    {"SYSTEM", NULL},
+    {"Super + B", "Toggle status bar"},
+    {"Print Screen", "Screenshot"},
+    {"Super + F1", "Shortcut viewer"},
     {"Super + Shift + Q", "Exit dwm"}
 };
 
@@ -35,6 +84,36 @@ void draw_text(XftDraw *draw, XftColor *color,
         (const FcChar8 *)text,
         strlen(text)
     );
+}
+
+void draw_column(XftDraw *draw,
+                 XftColor *green,
+                 XftColor *blue,
+                 XftColor *white,
+                 XftFont *font,
+                 const Shortcut *items,
+                 size_t count,
+                 int x, int y)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        if (items[i].description == NULL)
+        {
+            draw_text(draw, green, font,
+                      x, y, items[i].shortcut);
+        }
+        else
+        {
+            draw_text(draw, blue, font,
+                      x, y, items[i].shortcut);
+
+            draw_text(draw, white, font,
+                      x + 310, y,
+                      items[i].description);
+        }
+
+        y += ROW_HEIGHT;
+    }
 }
 
 int main(void)
@@ -86,7 +165,7 @@ int main(void)
     XMapRaised(dpy, win);
 
     XftFont *font = XftFontOpenName(
-        dpy, screen, "monospace:size=12"
+        dpy, screen, "monospace:size=11"
     );
 
     XftFont *title = XftFontOpenName(
@@ -112,31 +191,17 @@ int main(void)
 
         if (event.type == Expose)
         {
+            if (event.xexpose.count != 0) continue;
+
             XClearWindow(dpy, win);
 
-            draw_text(draw, &green, title,
-                      25, 40, "INSPIRON | KEYBINDINGS");
+            draw_text(draw, &green, title, 25, 40, "INSPIRON | KEYBINDINGS");
 
-            int row = 90;
+            draw_column(draw, &green, &blue, &white, font, left_column, COUNT(left_column), 25, 80);
 
-            for (size_t i = 0;
-                 i < sizeof(shortcuts) /
-                     sizeof(shortcuts[0]); i++)
-            {
-                draw_text(draw, &blue, font,
-                          25, row,
-                          shortcuts[i].shortcut);
+            draw_column(draw, &green, &blue, &white, font, right_column, COUNT(right_column), WIDTH / 2 + 15, 80);
 
-                draw_text(draw, &white, font,
-                          350, row,
-                          shortcuts[i].description);
-
-                row += 35;
-            }
-
-            draw_text(draw, &green, font,
-                      25, HEIGHT - 25,
-                      "Press ESC to close");
+            draw_text(draw, &green, font, 25, HEIGHT - 20, "Press ESC to close");
         }
         else if (event.type == KeyPress)
         {
