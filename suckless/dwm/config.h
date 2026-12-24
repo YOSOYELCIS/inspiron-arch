@@ -35,6 +35,7 @@ static const Rule rules[] = {
 	/* class      instance    title       tags mask     isfloating   monitor */
 	{ "Gimp",     NULL,       NULL,       0,            1,           -1 },
 	{ "firefox",  NULL,       NULL,       0,       0,           -1 },
+	{ "Keyhelp",  NULL,		  NULL, 	  0,		1,			-1},
 };
 
 /* layout(s) */
@@ -119,6 +120,10 @@ static const char *windowmenu[] = {
 	"rofi", "-show", "window", NULL
 };
 
+static const char *keyhelpcmd[] = {
+	"keyhelp", NULL
+};
+
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
@@ -184,6 +189,9 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask, XK_minus, setgaps, {.i = -gapstep} },
 	{ MODKEY|ShiftMask, XK_g, togglegaps, {0} },
 	{ MODKEY|ControlMask, XK_g, resetgaps, {0} },
+
+	/* For Keyboard Shortcut Menu */
+	{ MODKEY, XK_F1, spawn, {.v = keyhelpcmd} },
 };
 
 /* button definitions */
