@@ -72,7 +72,8 @@ static const Shortcut right_column[] = {
     {"Super + B", "Toggle status bar"},
     {"Print Screen", "Screenshot"},
     {"Super + F1", "Shortcut viewer"},
-    {"Super + Shift + Q", "Exit dwm"}
+    {"Super + Shift + Q", "Exit dwm"},
+    {"Super + Shift + P", "Power menu"},
 };
 
 void draw_text(XftDraw *draw, XftColor *color,

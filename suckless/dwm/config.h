@@ -124,6 +124,10 @@ static const char *keyhelpcmd[] = {
 	"keyhelp", NULL
 };
 
+static const char *powermenucmd[] = {
+	"powermenu", NULL
+};
+
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
@@ -192,6 +196,9 @@ static const Key keys[] = {
 
 	/* For Keyboard Shortcut Menu */
 	{ MODKEY, XK_F1, spawn, {.v = keyhelpcmd} },
+
+	/* Power menu */
+	{ MODKEY|ShiftMask, XK_p, spawn, {.v = powermenucmd} },
 };
 
 /* button definitions */
