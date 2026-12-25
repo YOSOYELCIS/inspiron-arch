@@ -1,16 +1,29 @@
 diff --git a/dwm.c b/dwm.c
-index 84cebd8..38174ee 100644
+index 84cebd8..86cfbce 100644
 --- a/dwm.c
 +++ b/dwm.c
-@@ -96,6 +96,7 @@ struct Client {
+@@ -49,7 +49,7 @@
+ #define CLEANMASK(mask)         (mask & ~(numlockmask|LockMask) & (ShiftMask|ControlMask|Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
+ #define INTERSECT(x,y,w,h,m)    (MAX(0, MIN((x)+(w),(m)->wx+(m)->ww) - MAX((x),(m)->wx)) \
+                                * MAX(0, MIN((y)+(h),(m)->wy+(m)->wh) - MAX((y),(m)->wy)))
+-#define ISVISIBLE(C)            ((C->tags & C->mon->tagset[C->mon->seltags]))
++#define ISVISIBLE(C)            (!(C)->isminimized && ((C)->tags & (C)->mon->tagset[(C)->mon->seltags]))
+ #define MOUSEMASK               (BUTTONMASK|PointerMotionMask)
+ #define WIDTH(X)                ((X)->w + 2 * (X)->bw)
+ #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
+@@ -96,6 +96,11 @@ struct Client {
  	Client *snext;
  	Monitor *mon;
  	Window win;
 +	Window titlewin;
++	int ismaximized;
++	int isminimized;
++	unsigned long minimizeorder;
++	int restorex, restorey, restorew, restoreh;
  };
  
  typedef struct {
-@@ -110,6 +111,20 @@ typedef struct {
+@@ -110,6 +115,20 @@ typedef struct {
  	void (*arrange)(Monitor *);
  } Layout;
  
@@ -31,7 +44,7 @@ index 84cebd8..38174ee 100644
  struct Monitor {
  	char ltsymbol[16];
  	float mfact;
-@@ -118,6 +133,8 @@ struct Monitor {
+@@ -118,6 +137,8 @@ struct Monitor {
  	int by;               /* bar geometry */
  	int mx, my, mw, mh;   /* screen size */
  	int wx, wy, ww, wh;   /* window area  */
@@ -40,7 +53,7 @@ index 84cebd8..38174ee 100644
  	unsigned int seltags;
  	unsigned int sellt;
  	unsigned int tagset[2];
-@@ -129,6 +146,7 @@ struct Monitor {
+@@ -129,6 +150,7 @@ struct Monitor {
  	Monitor *next;
  	Window barwin;
  	const Layout *lt[2];
@@ -48,17 +61,20 @@ index 84cebd8..38174ee 100644
  };
  
  typedef struct {
-@@ -162,6 +180,9 @@ static void detachstack(Client *c);
+@@ -162,6 +184,12 @@ static void detachstack(Client *c);
  static Monitor *dirtomon(int dir);
  static void drawbar(Monitor *m);
  static void drawbars(void);
 +static void drawtitle(Client *c);
 +static void synctitle(Client *c);
++static void togglemaximize(Client *c);
++static void minimizeclient(const Arg *arg);
++static void restoreclient(const Arg *arg);
 +static Client *titleclient(Window w);
  static void enternotify(XEvent *e);
  static void expose(XEvent *e);
  static void focus(Client *c);
-@@ -177,6 +198,7 @@ static void grabkeys(void);
+@@ -177,6 +205,7 @@ static void grabkeys(void);
  static void incnmaster(const Arg *arg);
  static void keypress(XEvent *e);
  static void killclient(const Arg *arg);
@@ -66,7 +82,7 @@ index 84cebd8..38174ee 100644
  static void manage(Window w, XWindowAttributes *wa);
  static void mappingnotify(XEvent *e);
  static void maprequest(XEvent *e);
-@@ -188,17 +210,20 @@ static void pop(Client *c);
+@@ -188,17 +217,20 @@ static void pop(Client *c);
  static void propertynotify(XEvent *e);
  static void quit(const Arg *arg);
  static Monitor *recttomon(int x, int y, int w, int h);
@@ -87,7 +103,7 @@ index 84cebd8..38174ee 100644
  static void setlayout(const Arg *arg);
  static void setmfact(const Arg *arg);
  static void setup(void);
-@@ -210,6 +235,7 @@ static void tagmon(const Arg *arg);
+@@ -210,6 +242,7 @@ static void tagmon(const Arg *arg);
  static void tile(Monitor *m);
  static void togglebar(const Arg *arg);
  static void togglefloating(const Arg *arg);
@@ -95,7 +111,7 @@ index 84cebd8..38174ee 100644
  static void toggletag(const Arg *arg);
  static void toggleview(const Arg *arg);
  static void unfocus(Client *c, int setfocus);
-@@ -228,6 +254,7 @@ static void updatewmhints(Client *c);
+@@ -228,6 +261,7 @@ static void updatewmhints(Client *c);
  static void view(const Arg *arg);
  static Client *wintoclient(Window w);
  static Monitor *wintomon(Window w);
@@ -103,7 +119,15 @@ index 84cebd8..38174ee 100644
  static int xerror(Display *dpy, XErrorEvent *ee);
  static int xerrordummy(Display *dpy, XErrorEvent *ee);
  static int xerrorstart(Display *dpy, XErrorEvent *ee);
-@@ -388,8 +415,10 @@ arrange(Monitor *m)
+@@ -260,6 +294,7 @@ static void (*handler[LASTEvent]) (XEvent *) = {
+ };
+ static Atom wmatom[WMLast], netatom[NetLast];
+ static int running = 1;
++static unsigned long minimizeclock;
+ static Cur *cursor[CurLast];
+ static Clr **scheme;
+ static Display *dpy;
+@@ -388,16 +423,25 @@ arrange(Monitor *m)
  	if (m) {
  		arrangemon(m);
  		restack(m);
@@ -115,7 +139,22 @@ index 84cebd8..38174ee 100644
  }
  
  void
-@@ -423,6 +452,20 @@ buttonpress(XEvent *e)
+ arrangemon(Monitor *m)
+ {
++	Client *c;
++
+ 	snprintf(m->ltsymbol, sizeof(m->ltsymbol), "%s", m->lt[m->sellt]->symbol);
+ 	if (m->lt[m->sellt]->arrange)
+ 		m->lt[m->sellt]->arrange(m);
++	for (c = m->clients; c; c = c->next)
++		if (ISVISIBLE(c) && c->ismaximized && !c->isfullscreen)
++			resizeclient(c, m->wx, m->wy + bh,
++			    MAX(1, m->ww - 2 * c->bw),
++			    MAX(1, m->wh - 2 * c->bw - bh));
+ }
+ 
+ void
+@@ -423,6 +467,25 @@ buttonpress(XEvent *e)
  	Monitor *m;
  	XButtonPressedEvent *ev = &e->xbutton;
  
@@ -127,8 +166,13 @@ index 84cebd8..38174ee 100644
 +			}
 +			focus(c);
 +			restack(c->mon);
-+			if (ev->x >= MAX(0, MIN(WIDTH(c), sw) - bh))
++			int w = MIN(WIDTH(c), sw);
++			if (ev->x >= MAX(0, w - bh))
 +				killclient(&arg);
++			else if (ev->x >= MAX(0, w - 2 * bh))
++				togglemaximize(c);
++			else if (ev->x >= MAX(0, w - 3 * bh))
++				minimizeclient(&arg);
 +		}
 +		return;
 +	}
@@ -136,7 +180,67 @@ index 84cebd8..38174ee 100644
  	click = ClkRootWin;
  	/* focus monitor if necessary */
  	if ((m = wintomon(ev->window)) && m != selmon) {
-@@ -645,7 +688,23 @@ createmon(void)
+@@ -473,8 +536,15 @@ cleanup(void)
+ 	Arg a = {.ui = ~0};
+ 	Layout foo = { "", NULL };
+ 	Monitor *m;
++	Client *c;
+ 	size_t i;
+ 
++	for (m = mons; m; m = m->next)
++		for (c = m->clients; c; c = c->next)
++			if (c->isminimized) {
++				c->isminimized = 0;
++				XMoveWindow(dpy, c->win, c->x, c->y);
++			}
+ 	view(&a);
+ 	selmon->lt[selmon->sellt] = &foo;
+ 	for (m = mons; m; m = m->next)
+@@ -525,8 +595,30 @@ clientmessage(XEvent *e)
+ 			setfullscreen(c, (cme->data.l[0] == 1 /* _NET_WM_STATE_ADD    */
+ 				|| (cme->data.l[0] == 2 /* _NET_WM_STATE_TOGGLE */ && !c->isfullscreen)));
+ 	} else if (cme->message_type == netatom[NetActiveWindow]) {
+-		if (c != selmon->sel && !c->isurgent)
+-			seturgent(c, 1);
++		/* Restore the client if minimized */
++    c->isminimized = 0;
++
++    /* Switch monitors if necessary */
++    if (c->mon != selmon)
++    {
++        unfocus(selmon->sel, 1);
++        selmon = c->mon;
++    }
++
++    /* Switch workspaces if necessary */
++    if (!(c->tags & selmon->tagset[selmon->seltags]))
++    {
++        Arg target = {
++            .ui = c->tags & -c->tags
++        };
++
++        view(&target);
++    }
++
++    /* Restore geometry and focus the client */
++    arrange(selmon);
++    focus(c);
++    restack(selmon);
+ 	}
+ }
+ 
+@@ -589,6 +681,10 @@ configurerequest(XEvent *e)
+ 	XWindowChanges wc;
+ 
+ 	if ((c = wintoclient(ev->window))) {
++		if (c->ismaximized) {
++			configure(c);
++			return;
++		}
+ 		if (ev->value_mask & CWBorderWidth)
+ 			c->bw = ev->border_width;
+ 		else if (c->isfloating || !selmon->lt[selmon->sellt]->arrange) {
+@@ -645,7 +741,23 @@ createmon(void)
  	m->topbar = topbar;
  	m->lt[0] = &layouts[0];
  	m->lt[1] = &layouts[1 % LENGTH(layouts)];
@@ -160,7 +264,7 @@ index 84cebd8..38174ee 100644
  	return m;
  }
  
-@@ -754,9 +813,84 @@ void
+@@ -754,9 +866,103 @@ void
  drawbars(void)
  {
  	Monitor *m;
@@ -194,7 +298,7 @@ index 84cebd8..38174ee 100644
 +	unsigned int w;
 +
 +	if (!c->titlewin || !ISVISIBLE(c) || c->isfloating ||
-+	    c->isfullscreen || !c->mon->lt[c->mon->sellt]->arrange)
++	    c->isfullscreen || (!c->ismaximized && !c->mon->lt[c->mon->sellt]->arrange))
 +		return;
 +
 +	w = MIN(WIDTH(c), sw);
@@ -202,16 +306,35 @@ index 84cebd8..38174ee 100644
 +	                          ? SchemeSel : SchemeNorm]);
 +	/* Reserve the rightmost square for the close control. */
 +	unsigned int button = MIN(w, (unsigned int)bh);
-+	unsigned int textw = w - button;
++	unsigned int maxbutton = MIN(w - button, (unsigned int)bh);
++	unsigned int minbutton = MIN(w - button - maxbutton, (unsigned int)bh);
++	unsigned int textw = w - button - maxbutton - minbutton;
 +	if (textw)
 +		drw_text(drw, 0, 0, textw, bh, MIN(lrpad / 2, textw), c->name, 0);
 +	drw_setscheme(drw, scheme[SchemeNorm]);
-+	drw_text(drw, textw, 0, button, bh, 0, "", 0);
++	if (minbutton) {
++		drw_text(drw, textw, 0, minbutton, bh, 0, "", 0);
++		if (minbutton > 8)
++			drw_rect(drw, textw + minbutton / 3, bh / 2,
++			    minbutton - 2 * (minbutton / 3), 2, 1, 0);
++	}
++	if (maxbutton) {
++		drw_text(drw, textw + minbutton, 0, maxbutton, bh, 0, "", 0);
++		if (maxbutton > 12) {
++			unsigned int side = maxbutton / 3;
++			int bx = textw + minbutton + (maxbutton - side) / 2;
++			int by = (bh - side) / 2;
++			drw_rect(drw, bx, by, side, side, 0, 0);
++			if (c->ismaximized)
++				drw_rect(drw, bx - 3, by + 3, side, side, 0, 0);
++		}
++	}
++	drw_text(drw, w - button, 0, button, bh, 0, "", 0);
 +	if (button > 8) {
 +		unsigned int pad = button / 3;
 +		/* Draw an X using the existing rectangle renderer. */
 +		for (unsigned int i = 0; i < button - 2 * pad; i++) {
-+			drw_rect(drw, textw + pad + i, (bh - button) / 2 + pad + i, 2, 2, 1, 0);
++			drw_rect(drw, w - button + pad + i, (bh - button) / 2 + pad + i, 2, 2, 1, 0);
 +			drw_rect(drw, w - pad - i - 2, (bh - button) / 2 + pad + i, 2, 2, 1, 0);
 +		}
 +	}
@@ -228,7 +351,7 @@ index 84cebd8..38174ee 100644
 +	};
 +
 +	if (!ISVISIBLE(c) || c->isfloating || c->isfullscreen ||
-+	    !c->mon->lt[c->mon->sellt]->arrange) {
++	    (!c->ismaximized && !c->mon->lt[c->mon->sellt]->arrange)) {
 +		if (c->titlewin)
 +			XUnmapWindow(dpy, c->titlewin);
 +		return;
@@ -246,7 +369,7 @@ index 84cebd8..38174ee 100644
  }
  
  void
-@@ -784,7 +918,12 @@ expose(XEvent *e)
+@@ -784,7 +990,12 @@ expose(XEvent *e)
  	Monitor *m;
  	XExposeEvent *ev = &e->xexpose;
  
@@ -260,7 +383,7 @@ index 84cebd8..38174ee 100644
  		drawbar(m);
  }
  
-@@ -1031,6 +1170,30 @@ killclient(const Arg *arg)
+@@ -1031,6 +1242,30 @@ killclient(const Arg *arg)
  	}
  }
  
@@ -291,7 +414,7 @@ index 84cebd8..38174ee 100644
  void
  manage(Window w, XWindowAttributes *wa)
  {
-@@ -1125,7 +1288,7 @@ monocle(Monitor *m)
+@@ -1125,7 +1360,7 @@ monocle(Monitor *m)
  	if (n > 0) /* override layout symbol */
  		snprintf(m->ltsymbol, sizeof m->ltsymbol, "[%d]", n);
  	for (c = nexttiled(m->clients); c; c = nexttiled(c->next))
@@ -300,7 +423,25 @@ index 84cebd8..38174ee 100644
  }
  
  void
-@@ -1250,6 +1413,7 @@ propertynotify(XEvent *e)
+@@ -1156,7 +1391,7 @@ movemouse(const Arg *arg)
+ 
+ 	if (!(c = selmon->sel))
+ 		return;
+-	if (c->isfullscreen) /* no support moving fullscreen windows by mouse */
++	if (c->isfullscreen || c->ismaximized) /* no moving expanded windows */
+ 		return;
+ 	restack(selmon);
+ 	ocx = c->x;
+@@ -1208,7 +1443,7 @@ movemouse(const Arg *arg)
+ Client *
+ nexttiled(Client *c)
+ {
+-	for (; c && (c->isfloating || !ISVISIBLE(c)); c = c->next);
++	for (; c && (c->isfloating || c->ismaximized || !ISVISIBLE(c)); c = c->next);
+ 	return c;
+ }
+ 
+@@ -1250,6 +1485,7 @@ propertynotify(XEvent *e)
  		}
  		if (ev->atom == XA_WM_NAME || ev->atom == netatom[NetWMName]) {
  			updatetitle(c);
@@ -308,7 +449,7 @@ index 84cebd8..38174ee 100644
  			if (c == c->mon->sel)
  				drawbar(c->mon);
  		}
-@@ -1278,6 +1442,17 @@ recttomon(int x, int y, int w, int h)
+@@ -1278,6 +1514,17 @@ recttomon(int x, int y, int w, int h)
  	return r;
  }
  
@@ -326,7 +467,16 @@ index 84cebd8..38174ee 100644
  void
  resize(Client *c, int x, int y, int w, int h, int interact)
  {
-@@ -1365,6 +1540,8 @@ restack(Monitor *m)
+@@ -1311,7 +1558,7 @@ resizemouse(const Arg *arg)
+ 
+ 	if (!(c = selmon->sel))
+ 		return;
+-	if (c->isfullscreen) /* no support resizing fullscreen windows by mouse */
++	if (c->isfullscreen || c->ismaximized) /* no resizing expanded windows */
+ 		return;
+ 	restack(selmon);
+ 	ocx = c->x;
+@@ -1365,15 +1612,24 @@ restack(Monitor *m)
  	XWindowChanges wc;
  
  	drawbar(m);
@@ -334,8 +484,14 @@ index 84cebd8..38174ee 100644
 +		synctitle(c);
  	if (!m->sel)
  		return;
- 	if (m->sel->isfloating || !m->lt[m->sellt]->arrange)
-@@ -1374,6 +1551,10 @@ restack(Monitor *m)
+-	if (m->sel->isfloating || !m->lt[m->sellt]->arrange)
++	if (m->sel->isfloating || !m->lt[m->sellt]->arrange) {
+ 		XRaiseWindow(dpy, m->sel->win);
++		if (m->sel->ismaximized && !m->sel->isfullscreen && m->sel->titlewin)
++			XRaiseWindow(dpy, m->sel->titlewin);
++	}
+ 	if (m->lt[m->sellt]->arrange) {
+ 		wc.stack_mode = Below;
  		wc.sibling = m->barwin;
  		for (c = m->stack; c; c = c->snext)
  			if (!c->isfloating && ISVISIBLE(c)) {
@@ -346,7 +502,7 @@ index 84cebd8..38174ee 100644
  				XConfigureWindow(dpy, c->win, CWSibling|CWStackMode, &wc);
  				wc.sibling = c->win;
  			}
-@@ -1393,6 +1574,22 @@ run(void)
+@@ -1393,6 +1649,22 @@ run(void)
  			handler[ev.type](&ev); /* call handler */
  }
  
@@ -369,7 +525,7 @@ index 84cebd8..38174ee 100644
  void
  scan(void)
  {
-@@ -1489,6 +1686,8 @@ setfullscreen(Client *c, int fullscreen)
+@@ -1489,6 +1761,8 @@ setfullscreen(Client *c, int fullscreen)
  		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
  			PropModeReplace, (unsigned char*)&netatom[NetWMFullscreen], 1);
  		c->isfullscreen = 1;
@@ -378,7 +534,7 @@ index 84cebd8..38174ee 100644
  		c->oldstate = c->isfloating;
  		c->oldbw = c->bw;
  		c->bw = 0;
-@@ -1510,6 +1709,14 @@ setfullscreen(Client *c, int fullscreen)
+@@ -1510,6 +1784,14 @@ setfullscreen(Client *c, int fullscreen)
  	}
  }
  
@@ -393,7 +549,7 @@ index 84cebd8..38174ee 100644
  void
  setlayout(const Arg *arg)
  {
-@@ -1695,32 +1902,64 @@ tagmon(const Arg *arg)
+@@ -1695,30 +1977,120 @@ tagmon(const Arg *arg)
  
  void
  tile(Monitor *m)
@@ -471,13 +627,78 @@ index 84cebd8..38174ee 100644
 +			ty += h + gap;
  		}
 +	}
++}
++
++/* Hide a client without unmapping or destroying its application window. */
++void
++minimizeclient(const Arg *arg)
++{
++	Client *c = selmon->sel;
++	(void)arg;
++	if (!c || c->isfullscreen || c->isminimized)
++		return;
++	c->isminimized = 1;
++	c->minimizeorder = ++minimizeclock;
++	focus(NULL);
++	arrange(c->mon);
++}
++
++/* Restore the most recently minimized client on the selected tags. */
++void
++restoreclient(const Arg *arg)
++{
++	Client *c, *latest = NULL;
++	(void)arg;
++	for (c = selmon->clients; c; c = c->next)
++		if (c->isminimized && (c->tags & selmon->tagset[selmon->seltags])
++		    && (!latest || c->minimizeorder > latest->minimizeorder))
++			latest = c;
++	if (!latest)
++		return;
++	latest->isminimized = 0;
++	focus(latest);
++	arrange(selmon);
++}
++
++/* Maximize a tiled client without changing the workspace layout. */
++void
++togglemaximize(Client *c)
++{
++    if (!c || c->isfullscreen || c->isfloating)
++        return;
++
++    if (c->ismaximized)
++    {
++        c->ismaximized = 0;
++
++        resizeclient(c,
++                     c->restorex, c->restorey,
++                     c->restorew, c->restoreh);
++    }
++    else
++    {
++        c->restorex = c->x;
++        c->restorey = c->y;
++        c->restorew = c->w;
++        c->restoreh = c->h;
++
++        c->ismaximized = 1;
++    }
++
++    arrange(c->mon);
  }
  
-+
  void
- togglebar(const Arg *arg)
+@@ -1735,7 +2107,7 @@ togglefloating(const Arg *arg)
  {
-@@ -1744,6 +1983,16 @@ togglefloating(const Arg *arg)
+ 	if (!selmon->sel)
+ 		return;
+-	if (selmon->sel->isfullscreen) /* no support for fullscreen windows */
++	if (selmon->sel->isfullscreen || selmon->sel->ismaximized)
+ 		return;
+ 	selmon->sel->isfloating = !selmon->sel->isfloating || selmon->sel->isfixed;
+ 	if (selmon->sel->isfloating)
+@@ -1744,6 +2116,16 @@ togglefloating(const Arg *arg)
  	arrange(selmon);
  }
  
@@ -494,7 +715,7 @@ index 84cebd8..38174ee 100644
  void
  toggletag(const Arg *arg)
  {
-@@ -1765,7 +2014,9 @@ toggleview(const Arg *arg)
+@@ -1765,7 +2147,9 @@ toggleview(const Arg *arg)
  	unsigned int newtagset = selmon->tagset[selmon->seltags] ^ (arg->ui & TAGMASK);
  
  	if (newtagset) {
@@ -504,7 +725,7 @@ index 84cebd8..38174ee 100644
  		focus(NULL);
  		arrange(selmon);
  	}
-@@ -1804,6 +2055,8 @@ unmanage(Client *c, int destroyed)
+@@ -1804,6 +2188,8 @@ unmanage(Client *c, int destroyed)
  		XSetErrorHandler(xerror);
  		XUngrabServer(dpy);
  	}
@@ -513,7 +734,7 @@ index 84cebd8..38174ee 100644
  	free(c);
  	focus(NULL);
  	updateclientlist();
-@@ -2065,9 +2318,11 @@ view(const Arg *arg)
+@@ -2065,9 +2451,11 @@ view(const Arg *arg)
  {
  	if ((arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
  		return;
@@ -525,7 +746,7 @@ index 84cebd8..38174ee 100644
  	focus(NULL);
  	arrange(selmon);
  }
-@@ -2102,6 +2357,20 @@ wintomon(Window w)
+@@ -2102,6 +2490,20 @@ wintomon(Window w)
  	return selmon;
  }
  
@@ -546,3 +767,12 @@ index 84cebd8..38174ee 100644
  /* There's no way to check accesses to destroyed windows, thus those cases are
   * ignored (especially on UnmapNotify's). Other types of errors call Xlibs
   * default error handler, which may call exit. */
+@@ -2143,7 +2545,7 @@ zoom(const Arg *arg)
+ {
+ 	Client *c = selmon->sel;
+ 
+-	if (!selmon->lt[selmon->sellt]->arrange || !c || c->isfloating)
++	if (!selmon->lt[selmon->sellt]->arrange || !c || c->isfloating || c->ismaximized)
+ 		return;
+ 	if (c == nexttiled(selmon->clients) && !(c = nexttiled(c->next)))
+ 		return;
