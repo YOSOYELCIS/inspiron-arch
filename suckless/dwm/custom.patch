@@ -1,5 +1,5 @@
 diff --git a/dwm.c b/dwm.c
-index 84cebd8..a847718 100644
+index 84cebd8..38174ee 100644
 --- a/dwm.c
 +++ b/dwm.c
 @@ -96,6 +96,7 @@ struct Client {
@@ -115,7 +115,7 @@ index 84cebd8..a847718 100644
  }
  
  void
-@@ -423,6 +452,18 @@ buttonpress(XEvent *e)
+@@ -423,6 +452,20 @@ buttonpress(XEvent *e)
  	Monitor *m;
  	XButtonPressedEvent *ev = &e->xbutton;
  
@@ -127,6 +127,8 @@ index 84cebd8..a847718 100644
 +			}
 +			focus(c);
 +			restack(c->mon);
++			if (ev->x >= MAX(0, MIN(WIDTH(c), sw) - bh))
++				killclient(&arg);
 +		}
 +		return;
 +	}
@@ -134,7 +136,7 @@ index 84cebd8..a847718 100644
  	click = ClkRootWin;
  	/* focus monitor if necessary */
  	if ((m = wintomon(ev->window)) && m != selmon) {
-@@ -645,7 +686,23 @@ createmon(void)
+@@ -645,7 +688,23 @@ createmon(void)
  	m->topbar = topbar;
  	m->lt[0] = &layouts[0];
  	m->lt[1] = &layouts[1 % LENGTH(layouts)];
@@ -158,7 +160,7 @@ index 84cebd8..a847718 100644
  	return m;
  }
  
-@@ -754,9 +811,70 @@ void
+@@ -754,9 +813,84 @@ void
  drawbars(void)
  {
  	Monitor *m;
@@ -198,7 +200,21 @@ index 84cebd8..a847718 100644
 +	w = MIN(WIDTH(c), sw);
 +	drw_setscheme(drw, scheme[c->mon == selmon && c == c->mon->sel
 +	                          ? SchemeSel : SchemeNorm]);
-+	drw_text(drw, 0, 0, w, bh, MIN(lrpad / 2, w), c->name, 0);
++	/* Reserve the rightmost square for the close control. */
++	unsigned int button = MIN(w, (unsigned int)bh);
++	unsigned int textw = w - button;
++	if (textw)
++		drw_text(drw, 0, 0, textw, bh, MIN(lrpad / 2, textw), c->name, 0);
++	drw_setscheme(drw, scheme[SchemeNorm]);
++	drw_text(drw, textw, 0, button, bh, 0, "", 0);
++	if (button > 8) {
++		unsigned int pad = button / 3;
++		/* Draw an X using the existing rectangle renderer. */
++		for (unsigned int i = 0; i < button - 2 * pad; i++) {
++			drw_rect(drw, textw + pad + i, (bh - button) / 2 + pad + i, 2, 2, 1, 0);
++			drw_rect(drw, w - pad - i - 2, (bh - button) / 2 + pad + i, 2, 2, 1, 0);
++		}
++	}
 +	drw_map(drw, c->titlewin, 0, 0, w, bh);
 +}
 +
@@ -230,7 +246,7 @@ index 84cebd8..a847718 100644
  }
  
  void
-@@ -784,7 +902,12 @@ expose(XEvent *e)
+@@ -784,7 +918,12 @@ expose(XEvent *e)
  	Monitor *m;
  	XExposeEvent *ev = &e->xexpose;
  
@@ -244,7 +260,7 @@ index 84cebd8..a847718 100644
  		drawbar(m);
  }
  
-@@ -1031,6 +1154,30 @@ killclient(const Arg *arg)
+@@ -1031,6 +1170,30 @@ killclient(const Arg *arg)
  	}
  }
  
@@ -275,7 +291,7 @@ index 84cebd8..a847718 100644
  void
  manage(Window w, XWindowAttributes *wa)
  {
-@@ -1125,7 +1272,7 @@ monocle(Monitor *m)
+@@ -1125,7 +1288,7 @@ monocle(Monitor *m)
  	if (n > 0) /* override layout symbol */
  		snprintf(m->ltsymbol, sizeof m->ltsymbol, "[%d]", n);
  	for (c = nexttiled(m->clients); c; c = nexttiled(c->next))
@@ -284,7 +300,7 @@ index 84cebd8..a847718 100644
  }
  
  void
-@@ -1250,6 +1397,7 @@ propertynotify(XEvent *e)
+@@ -1250,6 +1413,7 @@ propertynotify(XEvent *e)
  		}
  		if (ev->atom == XA_WM_NAME || ev->atom == netatom[NetWMName]) {
  			updatetitle(c);
@@ -292,7 +308,7 @@ index 84cebd8..a847718 100644
  			if (c == c->mon->sel)
  				drawbar(c->mon);
  		}
-@@ -1278,6 +1426,17 @@ recttomon(int x, int y, int w, int h)
+@@ -1278,6 +1442,17 @@ recttomon(int x, int y, int w, int h)
  	return r;
  }
  
@@ -310,7 +326,7 @@ index 84cebd8..a847718 100644
  void
  resize(Client *c, int x, int y, int w, int h, int interact)
  {
-@@ -1365,6 +1524,8 @@ restack(Monitor *m)
+@@ -1365,6 +1540,8 @@ restack(Monitor *m)
  	XWindowChanges wc;
  
  	drawbar(m);
@@ -319,7 +335,7 @@ index 84cebd8..a847718 100644
  	if (!m->sel)
  		return;
  	if (m->sel->isfloating || !m->lt[m->sellt]->arrange)
-@@ -1374,6 +1535,10 @@ restack(Monitor *m)
+@@ -1374,6 +1551,10 @@ restack(Monitor *m)
  		wc.sibling = m->barwin;
  		for (c = m->stack; c; c = c->snext)
  			if (!c->isfloating && ISVISIBLE(c)) {
@@ -330,7 +346,7 @@ index 84cebd8..a847718 100644
  				XConfigureWindow(dpy, c->win, CWSibling|CWStackMode, &wc);
  				wc.sibling = c->win;
  			}
-@@ -1393,6 +1558,22 @@ run(void)
+@@ -1393,6 +1574,22 @@ run(void)
  			handler[ev.type](&ev); /* call handler */
  }
  
@@ -353,7 +369,7 @@ index 84cebd8..a847718 100644
  void
  scan(void)
  {
-@@ -1489,6 +1670,8 @@ setfullscreen(Client *c, int fullscreen)
+@@ -1489,6 +1686,8 @@ setfullscreen(Client *c, int fullscreen)
  		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
  			PropModeReplace, (unsigned char*)&netatom[NetWMFullscreen], 1);
  		c->isfullscreen = 1;
@@ -362,7 +378,7 @@ index 84cebd8..a847718 100644
  		c->oldstate = c->isfloating;
  		c->oldbw = c->bw;
  		c->bw = 0;
-@@ -1510,6 +1693,14 @@ setfullscreen(Client *c, int fullscreen)
+@@ -1510,6 +1709,14 @@ setfullscreen(Client *c, int fullscreen)
  	}
  }
  
@@ -377,7 +393,7 @@ index 84cebd8..a847718 100644
  void
  setlayout(const Arg *arg)
  {
-@@ -1695,32 +1886,64 @@ tagmon(const Arg *arg)
+@@ -1695,32 +1902,64 @@ tagmon(const Arg *arg)
  
  void
  tile(Monitor *m)
@@ -461,7 +477,7 @@ index 84cebd8..a847718 100644
  void
  togglebar(const Arg *arg)
  {
-@@ -1744,6 +1967,16 @@ togglefloating(const Arg *arg)
+@@ -1744,6 +1983,16 @@ togglefloating(const Arg *arg)
  	arrange(selmon);
  }
  
@@ -478,7 +494,7 @@ index 84cebd8..a847718 100644
  void
  toggletag(const Arg *arg)
  {
-@@ -1765,7 +1998,9 @@ toggleview(const Arg *arg)
+@@ -1765,7 +2014,9 @@ toggleview(const Arg *arg)
  	unsigned int newtagset = selmon->tagset[selmon->seltags] ^ (arg->ui & TAGMASK);
  
  	if (newtagset) {
@@ -488,7 +504,7 @@ index 84cebd8..a847718 100644
  		focus(NULL);
  		arrange(selmon);
  	}
-@@ -1804,6 +2039,8 @@ unmanage(Client *c, int destroyed)
+@@ -1804,6 +2055,8 @@ unmanage(Client *c, int destroyed)
  		XSetErrorHandler(xerror);
  		XUngrabServer(dpy);
  	}
@@ -497,7 +513,7 @@ index 84cebd8..a847718 100644
  	free(c);
  	focus(NULL);
  	updateclientlist();
-@@ -2065,9 +2302,11 @@ view(const Arg *arg)
+@@ -2065,9 +2318,11 @@ view(const Arg *arg)
  {
  	if ((arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
  		return;
@@ -509,7 +525,7 @@ index 84cebd8..a847718 100644
  	focus(NULL);
  	arrange(selmon);
  }
-@@ -2102,6 +2341,20 @@ wintomon(Window w)
+@@ -2102,6 +2357,20 @@ wintomon(Window w)
  	return selmon;
  }
  
