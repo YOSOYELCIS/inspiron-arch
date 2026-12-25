@@ -18,10 +18,17 @@ static const char col_gray2[]       = "#444444";
 static const char col_gray3[]       = "#bbbbbb";
 static const char col_gray4[]       = "#eeeeee";
 static const char col_cyan[]        = "#89b482";
+/* Window control colors */
+static const char col_controlbg[] = "#252525";
+static const char col_closebg[]   = "#a63232";
+static const char col_closefg[]   = "#ffffff";
 static const char *colors[][3]      = {
 	/*               fg         bg         border   */
 	[SchemeNorm] = { col_gray3, col_gray1, col_gray2 },
 	[SchemeSel]  = { col_gray4, col_cyan,  col_cyan  },
+	[SchemeMin]  = { col_gray3, col_controlbg, col_controlbg },
+	[SchemeMax]  = { col_cyan,  col_controlbg, col_controlbg },
+	[SchemeClose] = { col_closefg, col_closebg, col_closebg },
 };
 
 /* tagging */
@@ -196,6 +203,10 @@ static const Key keys[] = {
 
 	/* For Keyboard Shortcut Menu */
 	{ MODKEY, XK_F1, spawn, {.v = keyhelpcmd} },
+
+	/* Window minimization and recovery */
+	{ MODKEY|ShiftMask, XK_n, minimizeclient, {0} },
+	{ MODKEY|ControlMask, XK_n, restoreclient, {0} },
 
 	/* Power menu */
 	{ MODKEY|ShiftMask, XK_p, spawn, {.v = powermenucmd} },
