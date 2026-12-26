@@ -146,6 +146,10 @@ static const char *taskmanagercmd[] = {
 	"st", "-e", "btop", NULL
 };
 
+static const char *emojicmd[]= {
+	"rofimoji", "--action", "clipboard", NULL
+};
+
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
@@ -167,8 +171,8 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask,             XK_space,  togglefloating, {0} },
 	{ MODKEY,                       XK_0,      view,           {.ui = ~0 } },
 	{ MODKEY|ShiftMask,             XK_0,      tag,            {.ui = ~0 } },
-	{ MODKEY,                       XK_comma,  focusmon,       {.i = -1 } },
-	{ MODKEY,                       XK_period, focusmon,       {.i = +1 } },
+	{ MODKEY|ControlMask,           XK_comma,  focusmon,       {.i = -1 } },
+	{ MODKEY|ControlMask, 			XK_period, focusmon, {.i = +1} }, 
 	{ MODKEY|ShiftMask,             XK_comma,  tagmon,         {.i = -1 } },
 	{ MODKEY|ShiftMask,             XK_period, tagmon,         {.i = +1 } },
 	TAGKEYS(                        XK_1,                      0)
@@ -229,6 +233,9 @@ static const Key keys[] = {
 
 	/* Task manager */
 	{ ControlMask|ShiftMask, XK_Escape, spawn, {.v = taskmanagercmd} },
+	
+	/* For Emojis/Rofimoji */
+	{ MODKEY, XK_period, spawn, {.v = emojicmd} },
 };
 
 /* button definitions */

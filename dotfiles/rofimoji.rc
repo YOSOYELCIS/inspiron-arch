@@ -1,0 +1,6 @@
+action = clipboard
+selector = rofi
+clipboarder = xclip
+typer = xdotool
+prompt = Emoji
+max-recent = 8

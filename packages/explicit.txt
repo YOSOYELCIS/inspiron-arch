@@ -34,6 +34,7 @@ mpv
 nano
 networkmanager
 nodejs
+noto-fonts-emoji
 npm
 pavucontrol
 pipewire
@@ -42,6 +43,7 @@ pipewire-audio
 pipewire-pulse
 python-pip
 rofi
+rofimoji
 rtkit
 strace
 sudo
@@ -51,8 +53,10 @@ unzip
 valgrind
 wireplumber
 xarchiver
+xclip
 xdg-user-dirs
 xdg-utils
+xdotool
 xorg-server
 xorg-xinit
 xorg-xrandr

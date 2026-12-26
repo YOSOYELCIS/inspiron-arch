@@ -29,6 +29,7 @@ static const Shortcut left_column[] = {
     {"Super + E", "File manager"},
     {"Super + Shift + E", "Text editor"},
     {"Super + Shift + Tab", "Window search"},
+    {"Super + .", "Emoji picker"},Q
 
     {"WORKSPACES", NULL},
     {"Super + 1-9", "Switch workspace"},
@@ -59,7 +60,7 @@ static const Shortcut right_column[] = {
     {"Super + F", "Floating layout"},
     {"Super + Space", "Toggle layout"},
     {"Super + Shift + Space", "Toggle floating"},
-    {"Super + , / .", "Focus monitor"},
+    {"Super + Control + , / .", "Focus monitor"},
     {"Super + Shift + , / .", "Move to monitor"},
 
     {"WINDOW GAPS", NULL},
