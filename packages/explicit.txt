@@ -5,6 +5,7 @@ base-devel
 blueman
 bluez
 bluez-utils
+btop
 clang
 cmake
 dosfstools

@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <stdio.h>
 #include <time.h>
 #include <unistd.h>
@@ -135,6 +137,32 @@ double get_disk_usage(const char *path)
 }
 
 
+/* Publish audio state independently of the right-hand status text. */
+static void publish_volume(Display *display, Window root, Atom atom)
+{
+    static char previous[32];
+    char output[128];
+    char volume[32] = "VOL --";
+    double level;
+    FILE *file = popen("LC_ALL=C wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null", "r");
+
+    if (file) {
+        int valid = fgets(output, sizeof(output), file) != NULL
+            && sscanf(output, "Volume: %lf", &level) == 1;
+        if (pclose(file) == 0 && valid) {
+            if (strstr(output, "[MUTED]"))
+                snprintf(volume, sizeof(volume), "VOL MUTE");
+            else
+                snprintf(volume, sizeof(volume), "VOL %.0f%%", level * 100);
+        }
+    }
+    if (strcmp(previous, volume) != 0) {
+        XChangeProperty(display, root, atom, XA_STRING, 8, PropModeReplace,
+                        (unsigned char *)volume, (int)strlen(volume));
+        strcpy(previous, volume);
+    }
+}
+
 int main(void)
 {
 	Display *display = XOpenDisplay(NULL);
@@ -146,6 +174,7 @@ int main(void)
 	}
 
 	Window root = DefaultRootWindow(display);
+	Atom volumeatom = XInternAtom(display, "_INSPIRON_VOLUME", False);
 	char status[256];
 	char datetime[64];
 
@@ -161,7 +190,7 @@ int main(void)
 
 		if(local != NULL)
 		{
-			strftime(datetime, sizeof(datetime), "%a %b %d | %I:%M:%S %p", local);
+			strftime(datetime, sizeof(datetime), "%b %-d | %-I:%M %p", local);
 
 			char cpu_text[32];
 			char ram_text[32];
@@ -180,7 +209,8 @@ int main(void)
 			if(disk < 0) snprintf(disk_text, sizeof(disk_text), "N/A");
 			else snprintf(disk_text, sizeof(disk_text), "%.1f%%", disk);
 
-			snprintf(status, sizeof(status), "CPU %s | TEMP %s | RAM %s | DISK %s | %s", cpu_text, temp_text, ram_text, disk_text, datetime);
+			snprintf(status, sizeof(status), "CPU %s | %s | RAM %s | DISK %s | %s", cpu_text, temp_text, ram_text, disk_text, datetime);
+			publish_volume(display, root, volumeatom);
 			XStoreName(display, root, status);
 			XFlush(display);
 		}

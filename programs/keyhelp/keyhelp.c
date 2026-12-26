@@ -74,6 +74,7 @@ static const Shortcut right_column[] = {
     {"Super + F1", "Shortcut viewer"},
     {"Super + Shift + Q", "Exit dwm"},
     {"Super + Shift + P", "Power menu"},
+    {"Ctrl + Shift + Esc", "Task manager"},
 };
 
 void draw_text(XftDraw *draw, XftColor *color,

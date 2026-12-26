@@ -4,20 +4,25 @@
 #include <X11/XF86keysym.h>
 
 /* appearance */
-static const unsigned int borderpx  = 4;        /* border pixel of windows */
+static const unsigned int borderpx  = 0;        /* border pixel of windows */
+static const int barpadding = 8;				/* for adjusting statusbar padding*/
 static const int gappx = 10;					/* gap size */
 static const int gapstep = 2;
 static const int gapmax = 40;
 static const unsigned int snap      = 32;       /* snap pixel */
+static const int showtitlebars = 1; /* default window decorations */
 static const int showbar            = 1;        /* 0 means no bar */
 static const int topbar             = 1;        /* 0 means bottom bar */
-static const char *fonts[]          = { "monospace:size=14" };
+static const char *fonts[]          = { "DejaVu Sans:size=11" };
 static const char dmenufont[]       = "monospace:size=14";
 static const char col_gray1[]       = "#000000";
 static const char col_gray2[]       = "#444444";
 static const char col_gray3[]       = "#bbbbbb";
 static const char col_gray4[]       = "#eeeeee";
 static const char col_cyan[]        = "#89b482";
+static const int titlebarpx = 20; /* decoration height */
+static const int titlebuttonpx = 28; /* control width */
+static const int titleiconpx = 10; /* control icon size */
 /* Window control colors */
 static const char col_controlbg[] = "#252525";
 static const char col_closebg[]   = "#a63232";
@@ -77,7 +82,7 @@ static const char *termcmd[]  = { "st", NULL };
 static const char *volup[] = {
 	"wpctl", "set-volume",
 	"@DEFAULT_AUDIO_SINK@", "5%+",
-	"-1", "1.0", NULL
+	"-l", "1.0", NULL
 };
 
 static const char *voldown[] = {
@@ -111,6 +116,8 @@ static const char *filecmd[] = {
 	"thunar", NULL
 };
 
+static const char *vscodecmd[] = { "code", NULL };
+
 static const char *editorcmd[] = {
 	"mousepad", NULL
 };
@@ -133,6 +140,10 @@ static const char *keyhelpcmd[] = {
 
 static const char *powermenucmd[] = {
 	"powermenu", NULL
+};
+
+static const char *taskmanagercmd[] = {
+	"st", "-e", "btop", NULL
 };
 
 static const Key keys[] = {
@@ -178,7 +189,7 @@ static const Key keys[] = {
 
 	/* Alternative audio shortcuts */
 	{ MODKEY, XK_Up, spawn, {.v = volup} },
-	{ MODKEY, XK_Down, spawn, {.v = volmute} },
+	{ MODKEY, XK_Down, spawn, {.v = voldown} },
 	{ MODKEY|ShiftMask, XK_m, spawn, {.v = volmute} },
 	{ MODKEY|ShiftMask, XK_a, spawn, {.v = audiomixer} },
 
@@ -186,6 +197,7 @@ static const Key keys[] = {
 	{ MODKEY|ShiftMask, XK_b, spawn, {.v = btmanager} },
 
 	/* Desktop applications */
+	{ MODKEY, XK_v, spawn, {.v = vscodecmd} },
 	{ MODKEY, XK_w, spawn, {.v = browsercmd} },
 	{ MODKEY, XK_e, spawn, {.v = filecmd} },
 	{ MODKEY|ShiftMask, XK_e, spawn, {.v = editorcmd} },
@@ -204,17 +216,28 @@ static const Key keys[] = {
 	/* For Keyboard Shortcut Menu */
 	{ MODKEY, XK_F1, spawn, {.v = keyhelpcmd} },
 
+	/* Window decorations and maximization */
+	{ MODKEY|ControlMask, XK_b, toggletitlebars, {0} },
+	{ MODKEY|ControlMask, XK_m, maximizefocused, {0} },
+
 	/* Window minimization and recovery */
 	{ MODKEY|ShiftMask, XK_n, minimizeclient, {0} },
 	{ MODKEY|ControlMask, XK_n, restoreclient, {0} },
 
 	/* Power menu */
 	{ MODKEY|ShiftMask, XK_p, spawn, {.v = powermenucmd} },
+
+	/* Task manager */
+	{ ControlMask|ShiftMask, XK_Escape, spawn, {.v = taskmanagercmd} },
 };
 
 /* button definitions */
 /* click can be ClkTagBar, ClkLtSymbol, ClkStatusText, ClkWinTitle, ClkClientWin, or ClkRootWin */
 static const Button buttons[] = {
+	{ ClkVolume, 0, Button1, spawn, {.v = volmute} },
+	{ ClkVolume, 0, Button3, spawn, {.v = audiomixer} },
+	{ ClkVolume, 0, Button4, spawn, {.v = volup} },
+	{ ClkVolume, 0, Button5, spawn, {.v = voldown} },
 	/* click                event mask      button          function        argument */
 	{ ClkLtSymbol,          0,              Button1,        setlayout,      {0} },
 	{ ClkLtSymbol,          0,              Button3,        setlayout,      {.v = &layouts[2]} },
