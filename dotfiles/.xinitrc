@@ -19,11 +19,17 @@ fi
 statusbar &
 STATUS_PID=$!
 
-# Start window manager
-dwm
+# Screen locking and session security
+export XSECURELOCK_AUTH_BACKGROUND_COLOR="#000000"
+export XSECURELOCK_AUTH_FOREGROUND_COLOR="#89b482"
+
+xset s 1800 0
+
+xss-lock --transfer-sleep-lock -- xsecurelock &
+LOCK_PID=$!
 
 # Start window manager
 dwm
 
 # Clean up when dwm exits
-kill "$STATUS_PID" 2>/dev/null
+kill "$STATUS_PID" "$LOCK_PID" 2>/dev/null

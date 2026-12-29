@@ -74,7 +74,6 @@ deploy_file "$DOTFILES/wallpapers/arch-gruvbox.png" \
 for file in \
     rofi/config.rasi \
     rofimoji.rc \
-    flameshot/flameshot.ini \
     Mousepad/accels.scm \
     Thunar/accels.scm \
     Thunar/uca.xml \
@@ -88,6 +87,31 @@ do
     deploy_file "$DOTFILES/$file" \
         "$CONFIG_HOME/$file"
 done
+
+# Deploy Flameshot with a user-specific screenshot path.
+run mkdir -p "$HOME/Pictures/Screenshots"
+
+if [[ "$DRY_RUN" == "1" ]]; then
+
+    info "Preparing portable Flameshot configuration."
+
+    sed "s|__HOME__|$HOME|g" \
+        "$DOTFILES/flameshot/flameshot.ini"
+
+else
+
+    flameshot_config="$(mktemp)"
+
+    sed "s|__HOME__|$HOME|g" \
+        "$DOTFILES/flameshot/flameshot.ini" \
+        > "$flameshot_config"
+
+    deploy_file "$flameshot_config" \
+        "$CONFIG_HOME/flameshot/flameshot.ini"
+
+    rm -f "$flameshot_config"
+
+fi
 
 # Visual Studio Code preferences.
 deploy_file "$DOTFILES/Code/settings.json" \

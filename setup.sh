@@ -117,6 +117,13 @@ bash "$REPO_DIR/scripts/06-hardware.sh"
 # Stage 7: Boot configuration.
 bash "$REPO_DIR/scripts/07-boot.sh"
 
-info "Implemented installation stages completed."
+# Stage 8: Installation verification.
+bash "$REPO_DIR/scripts/08-verify.sh"
 
-warn "Remaining installation modules are not implemented yet."
+if [[ "$DRY_RUN" == "1" ]]; then
+    info "Restoration dry run completed."
+    info "No deployment changes were applied."
+else
+    info "Restoration stages completed."
+    info "Review verification results before rebooting."
+fi
