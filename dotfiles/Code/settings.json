@@ -1,0 +1,7 @@
+{
+    "window.zoomLevel": 2,
+    "git.autofetch": true,
+    "files.autoSave": "afterDelay",
+    "security.workspace.trust.untrustedFiles": "open",
+    "makefile.configureOnOpen": true
+}

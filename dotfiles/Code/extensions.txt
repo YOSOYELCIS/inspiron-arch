@@ -1,0 +1,16 @@
+formulahendry.code-runner@0.12.2
+github.vscode-pull-request-github@0.188.0
+ms-python.debugpy@2026.6.0
+ms-python.python@2026.14.0
+ms-python.vscode-pylance@2026.4.1
+ms-python.vscode-python-envs@1.46.0
+ms-vscode.azure-repos@0.40.0
+ms-vscode.cmake-tools@1.25.10
+ms-vscode.cpp-devtools@0.9.3
+ms-vscode.cpptools@1.35.6
+ms-vscode.cpptools-extension-pack@1.5.1
+ms-vscode.cpptools-themes@2.0.0
+ms-vscode.makefile-tools@0.12.17
+ms-vscode.remote-repositories@0.44.0
+redhat.java@1.59.0
+vscjava.vscode-java-debug@0.60.1
