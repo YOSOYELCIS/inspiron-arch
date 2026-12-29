@@ -40,3 +40,45 @@ run() {
         "$@"
     fi
 }
+
+deploy_system_file() {
+    local source="$1"
+    local destination="$2"
+    local permissions="${3:-644}"
+    local backup
+
+    [[ -f "$source" ]] ||
+        die "Missing system configuration: $source"
+
+    if [[ -L "$destination" ]]; then
+        die "Destination is a symbolic link: $destination"
+    fi
+
+    if [[ -e "$destination" && ! -f "$destination" ]]; then
+        die "Destination is not a regular file: $destination"
+    fi
+
+    if [[ -f "$destination" ]] &&
+        cmp -s "$source" "$destination"; then
+
+        info "Already configured: $destination"
+        run sudo chmod "$permissions" "$destination"
+        return
+    fi
+
+    # Preserve existing system configuration.
+    if [[ -f "$destination" ]]; then
+        backup="$BACKUP_DIR$destination"
+
+        info "Backing up: $destination"
+
+        run sudo install -d -m700 "$BACKUP_DIR"
+        run sudo mkdir -p "$(dirname "$backup")"
+        run sudo cp -p "$destination" "$backup"
+    fi
+
+    info "Deploying: $destination"
+
+    run sudo install -D -o root -g root \
+        -m "$permissions" "$source" "$destination"
+}

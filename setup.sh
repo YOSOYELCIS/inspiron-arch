@@ -53,6 +53,27 @@ source /etc/os-release
 [[ "${ID:-}" == "arch" ]] ||
     die "This script requires Arch Linux."
 
+# Validate hardware compatibility before installation.
+if [[ "$PROFILE" == "inspiron" ]]; then
+
+    [[ -r /sys/class/dmi/id/sys_vendor ]] ||
+        die "Cannot identify system manufacturer."
+
+    [[ -r /sys/class/dmi/id/product_name ]] ||
+        die "Cannot identify system model."
+
+    vendor="$(</sys/class/dmi/id/sys_vendor)"
+    model="$(</sys/class/dmi/id/product_name)"
+
+    if [[ "$vendor" != "Dell Inc." ]] ||
+       [[ "$model" != "Inspiron 3650" ]]; then
+
+        die "Inspiron profile is incompatible with this computer."
+    fi
+
+    info "Hardware compatibility verified."
+fi
+
 # Verify required commands.
 require_command pacman
 require_command git
@@ -80,6 +101,21 @@ bash "$REPO_DIR/scripts/01-packages.sh"
 
 # Stage 2: Custom software compilation.
 bash "$REPO_DIR/scripts/02-build.sh"
+
+# Stage 3: User configuration deployment.
+bash "$REPO_DIR/scripts/03-dotfiles.sh"
+
+# Stage 4: Service configuration.
+bash "$REPO_DIR/scripts/04-services.sh"
+
+# Stage 5: System configuration.
+bash "$REPO_DIR/scripts/05-system.sh"
+
+# Stage 6: Hardware configuration.
+bash "$REPO_DIR/scripts/06-hardware.sh"
+
+# Stage 7: Boot configuration.
+bash "$REPO_DIR/scripts/07-boot.sh"
 
 info "Implemented installation stages completed."
 
