@@ -95,6 +95,7 @@ The installer handles package installation, source compilation, configuration de
 | Directory | Purpose |
 |---|---|
 | `benchmarks/` | Hardware and performance measurements |
+| `docs/` | Technical documentation |
 | `dotfiles/` | User and desktop configurations |
 | `packages/` | Installed package inventories |
 | `programs/` | Custom C programs |
@@ -128,8 +129,16 @@ Hardware benchmarks and optimization results:
 - [x] Configuration backup
 - [x] Automated restoration framework
 - [x] Dry-run verification
-- [ ] Static analysis
-- [ ] Clean-system deployment testing
-- [ ] Hardware upgrades and subsequent benchmarking
+- [x] Static analysis
+- [x] Clean-system deployment testing
+- [x] Hardware upgrades and subsequent benchmarking
 
 This project remains an ongoing experiment in Linux customization, system performance and deployment automation.
+
+## Documentation
+
+- [Installation](docs/installation.md)
+- [Restoration architecture](docs/architecture.md)
+- [System optimization](docs/optimization.md)
+- [Backup and recovery](docs/recovery.md)
+- [Testing and verification](docs/testing.md)
