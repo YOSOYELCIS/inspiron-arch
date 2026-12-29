@@ -150,6 +150,10 @@ static const char *emojicmd[]= {
 	"rofimoji", "--action", "clipboard", NULL
 };
 
+static const char *lockcmd[] = {
+    "xset", "s", "activate", NULL
+};
+
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
@@ -159,8 +163,8 @@ static const Key keys[] = {
 	{ MODKEY,                       XK_k,      focusstack,     {.i = -1 } },
 	{ MODKEY,                       XK_i,      incnmaster,     {.i = +1 } },
 	{ MODKEY,                       XK_d,      incnmaster,     {.i = -1 } },
-	{ MODKEY,                       XK_h,      setmfact,       {.f = -0.05} },
-	{ MODKEY,                       XK_l,      setmfact,       {.f = +0.05} },
+	{ MODKEY|ControlMask, 			XK_h, 	   setmfact, 	   {.f = -0.05} },
+	{ MODKEY|ControlMask, 			XK_l, 	   setmfact, 	   {.f = +0.05} },
 	{ MODKEY,                       XK_Return, zoom,           {0} },
 	{ MODKEY,                       XK_Tab,    view,           {0} },
 	{ MODKEY|ShiftMask,             XK_c,      killclient,     {0} },
@@ -236,6 +240,9 @@ static const Key keys[] = {
 	
 	/* For Emojis/Rofimoji */
 	{ MODKEY, XK_period, spawn, {.v = emojicmd} },
+	
+	/* Activate lock screen */
+	{ MODKEY, XK_l, spawn, {.v = lockcmd} },
 };
 
 /* button definitions */

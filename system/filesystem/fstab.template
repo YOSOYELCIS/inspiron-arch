@@ -1,0 +1,8 @@
+# Root filesystem
+UUID=ROOT_UUID  /      ext4  rw,noatime  0 1
+
+# EFI system partition
+UUID=EFI_UUID   /boot  vfat  rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro  0 2
+
+# Physical swap partition
+UUID=SWAP_UUID  none   swap  defaults  0 0
