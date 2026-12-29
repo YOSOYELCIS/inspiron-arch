@@ -346,3 +346,115 @@ if [[ "$PROFILE" == "inspiron" ]]; then
 else
     info "Preserving existing bootloader preferences."
 fi
+
+# Restore Inspiron-specific filesystem optimization.
+configure_filesystem() {
+
+    info "Preparing filesystem optimization."
+
+    local root_count
+    local root_source
+    local root_options
+
+    # Require exactly one root filesystem entry.
+    root_count="$(awk '
+        $1 !~ /^#/ && $2 == "/" { count++ }
+        END { print count+0 }
+    ' /etc/fstab)"
+
+    [[ "$root_count" == "1" ]] ||
+        die "Unexpected root filesystem entries in fstab."
+
+    # Verify the root filesystem identity and type.
+    root_source="$(awk '
+        $1 !~ /^#/ && $2 == "/" && $3 == "ext4" {
+            print $1
+        }
+    ' /etc/fstab)"
+
+    [[ "$root_source" == "UUID=$ROOT_UUID" ]] ||
+        die "Unsupported root filesystem configuration."
+
+    root_options="$(awk '
+        $1 !~ /^#/ && $2 == "/" { print $4 }
+    ' /etc/fstab)"
+
+    info "Current root mount options: $root_options"
+
+    # Skip if noatime is already configured.
+    if [[ ",$root_options," == *,noatime,* ]] &&
+       [[ ",$root_options," != *,relatime,* ]] &&
+       [[ ",$root_options," != *,strictatime,* ]] &&
+       [[ ",$root_options," != *,atime,* ]]; then
+
+        info "Root filesystem already optimized."
+        return 0
+    fi
+
+    # Generate an updated fstab in memory.
+    local updated_fstab
+
+    updated_fstab="$(awk '
+        BEGIN { OFS="\t" }
+
+        $1 !~ /^#/ && $2 == "/" && $3 == "ext4" {
+            count = split($4, options, ",")
+            result = ""
+
+            for (i = 1; i <= count; i++) {
+                if (options[i] == "relatime" ||
+                    options[i] == "strictatime" ||
+                    options[i] == "atime" ||
+                    options[i] == "noatime")
+                    continue
+
+                if (result != "")
+                    result = result ","
+
+                result = result options[i]
+            }
+
+            if (result != "")
+                result = result ","
+
+            $4 = result "noatime"
+        }
+
+        { print }
+    ' /etc/fstab)"
+
+    info "Proposed filesystem configuration:"
+    printf '%s\n' "$updated_fstab"
+
+    # Dry runs must not create temporary files.
+    if [[ "$DRY_RUN" == "1" ]]; then
+        info "Dry run: fstab deployment skipped."
+        return 0
+    fi
+
+    # Create and validate a temporary configuration.
+    local temporary_file
+
+    temporary_file="$(mktemp)"
+
+    printf '%s\n' "$updated_fstab" > "$temporary_file"
+
+    if ! sudo findmnt --verify --tab-file "$temporary_file"; then
+        rm -f "$temporary_file"
+        die "Generated fstab failed validation."
+    fi
+
+    # Deploy using our existing backup mechanism.
+    deploy_system_file "$temporary_file" /etc/fstab
+
+    rm -f "$temporary_file"
+
+    info "Filesystem optimization configured."
+    info "Mount options take effect after reboot."
+}
+
+if [[ "$PROFILE" == "inspiron" ]]; then
+    configure_filesystem
+else
+    info "Preserving existing filesystem configuration."
+fi
