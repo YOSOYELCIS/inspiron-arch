@@ -6,7 +6,8 @@
 #include <unistd.h>
 #include <string.h>
 #include <dirent.h>
-#include <sys/statvfs.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 
 double get_memory_usage(void)
 {
@@ -119,21 +120,65 @@ double get_cpu_temperature(void)
 	return temperature;
 }
 
-double get_disk_usage(const char *path)
+/* Measure busy time on the block device backing the root filesystem. */
+double get_disk_utilization(const char *path)
 {
-	struct statvfs info;
+	static unsigned long long prev_busy = 0;
+	static struct timespec prev_time;
+	static dev_t prev_device;
+	static int have_sample = 0;
 
-	if(statvfs(path, &info) != 0) return -1.0;
+	struct stat info;
+	struct timespec now;
+	char device[128], partition[160], stats[160];
+	unsigned long long busy = 0;
 
-	if(info.f_blocks == 0) return -1.0;
+	if(stat(path, &info) != 0) goto unavailable;
 
-	unsigned long long used = info.f_blocks - info.f_bfree;
+	/* Resolve the filesystem device by major/minor, not by disk name. */
+	snprintf(device, sizeof(device), "/sys/dev/block/%u:%u",
+		major(info.st_dev), minor(info.st_dev));
+	snprintf(partition, sizeof(partition), "%s/partition", device);
 
-	unsigned long long available = info.f_bavail;
+	/* A partition's parent is the whole disk (SATA, NVMe, etc.). */
+	if(access(partition, F_OK) == 0)
+		snprintf(stats, sizeof(stats), "%s/../stat", device);
+	else
+		snprintf(stats, sizeof(stats), "%s/stat", device);
 
-	if(used + available == 0) return -1.0;
+	FILE *file = fopen(stats, "r");
+	if(file == NULL) goto unavailable;
 
-	return 100.0 * used / (used + available);
+	/* Field 10 of the block-device stat file is I/O busy milliseconds. */
+	int fields = 0;
+	while(fields < 10 && fscanf(file, "%llu", &busy) == 1)
+		fields++;
+	fclose(file);
+
+	if(fields != 10 || clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+		goto unavailable;
+
+	double elapsed_ms = (now.tv_sec - prev_time.tv_sec) * 1000.0
+		+ (now.tv_nsec - prev_time.tv_nsec) / 1000000.0;
+	double utilization = -1.0;
+
+	if(have_sample && info.st_dev == prev_device &&
+	   busy >= prev_busy && elapsed_ms > 0.0)
+	{
+		utilization = 100.0 * (busy - prev_busy) / elapsed_ms;
+		if(utilization > 100.0) utilization = 100.0;
+	}
+
+	prev_busy = busy;
+	prev_time = now;
+	prev_device = info.st_dev;
+	have_sample = 1;
+
+	return utilization;
+
+unavailable:
+	have_sample = 0;
+	return -1.0;
 }
 
 
@@ -183,7 +228,7 @@ int main(void)
 		double cpu = get_cpu_usage();
 		double ram = get_memory_usage();
 		double temp = get_cpu_temperature();
-		double disk = get_disk_usage("/");
+		double disk = get_disk_utilization("/");
 
 		time_t now = time(NULL);
 		struct tm *local = localtime(&now);
@@ -209,7 +254,7 @@ int main(void)
 			if(disk < 0) snprintf(disk_text, sizeof(disk_text), "N/A");
 			else snprintf(disk_text, sizeof(disk_text), "%.1f%%", disk);
 
-			snprintf(status, sizeof(status), "CPU %s | %s | RAM %s | DISK %s | %s", cpu_text, temp_text, ram_text, disk_text, datetime);
+			snprintf(status, sizeof(status), "CPU %s | %s | RAM %s | IO %s | %s", cpu_text, temp_text, ram_text, disk_text, datetime);
 			publish_volume(display, root, volumeatom);
 			XStoreName(display, root, status);
 			XFlush(display);
