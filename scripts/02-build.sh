@@ -16,8 +16,11 @@ declare -A repositories=(
 info "Starting custom software compilation."
 
 require_command git
-require_command make
-require_command gcc
+
+if [[ "${DRY_RUN:-0}" != "1" ]]; then
+    require_command make
+    require_command gcc
+fi
 
 run mkdir -p "$BUILD_ROOT"
 
