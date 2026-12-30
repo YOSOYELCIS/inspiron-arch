@@ -121,7 +121,9 @@ deploy_file "$DOTFILES/Code/settings.json" \
 EXTENSION_LIST="$DOTFILES/Code/extensions.txt"
 
 if [[ -s "$EXTENSION_LIST" ]]; then
-    require_command code
+    if [[ "${DRY_RUN:-0}" != "1" ]]; then
+        require_command code
+    fi
 
     while IFS= read -r extension; do
         [[ -z "$extension" ]] && continue
